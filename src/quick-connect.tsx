@@ -1,7 +1,10 @@
+import { useReport } from "./components/CompatibilityView";
 import { Action, ActionPanel, Form, Icon } from "@raycast/api";
 import { parseInput, type Protocol } from "./hosts";
 import { start } from "./actions";
 export default function QuickConnect() {
+  const { report, problem, fallback } = useReport("quick");
+  if (!report || problem) return fallback;
   return (
     <Form
       actions={
@@ -10,7 +13,7 @@ export default function QuickConnect() {
             title="Connect in Motty"
             icon={Icon.Plug}
             onSubmit={(values: { target: string; protocol: Protocol }) =>
-              start(() => parseInput(values.target, values.protocol))
+              start("quick", () => parseInput(values.target, values.protocol))
             }
           />
         </ActionPanel>

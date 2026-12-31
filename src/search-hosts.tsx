@@ -1,46 +1,13 @@
 import { Action, ActionPanel, List, Icon, Color } from "@raycast/api";
-import { useEffect, useState } from "react";
-import { endpoint, loadHosts, type Host } from "./hosts";
+import { useReport } from "./components/CompatibilityView";
+import { endpoint } from "./hosts";
 import { start } from "./actions";
 export default function SearchHosts() {
-  const [hosts, setHosts] = useState<Host[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [revision, refresh] = useState(0);
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError("");
-    loadHosts()
-      .then((items) => {
-        if (active) setHosts(items);
-      })
-      .catch((e) => {
-        if (active) {
-          setHosts([]);
-          setError(e.message);
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [revision]);
-  const reload = (
-    <Action
-      title="Refresh Hosts"
-      icon={Icon.ArrowClockwise}
-      shortcut={{ modifiers: ["cmd"], key: "r" }}
-      onAction={() => refresh((x) => x + 1)}
-    />
-  );
+  const { report, refresh: reload, fallback, problem } = useReport("search");
+  if (!report || problem) return fallback;
+  const hosts = report.hosts;
   return (
-    <List
-      isLoading={loading}
-      searchBarPlaceholder="Search names, users, addresses, groups, or tags…"
-    >
+    <List searchBarPlaceholder="Search names, users, addresses, groups, or tags…">
       {hosts.map((h) => (
         <List.Item
           key={h.id}
@@ -65,7 +32,7 @@ export default function SearchHosts() {
               <Action
                 title="Connect in Motty"
                 icon={Icon.Plug}
-                onAction={() => start(() => h)}
+                onAction={() => start("search", () => h)}
               />
               <Action.CopyToClipboard
                 title="Copy Address"
@@ -76,24 +43,15 @@ export default function SearchHosts() {
           }
         />
       ))}
-      {!loading && (
-        <List.EmptyView
-          title={
-            error
-              ? "Cannot Load Hosts"
-              : hosts.length
-                ? "No Matching Hosts"
-                : "No Saved SSH or RDP Hosts"
-          }
-          description={
-            error ||
-            (hosts.length
-              ? "Try a different name or address."
-              : "Save a host in Motty, then refresh.")
-          }
-          actions={<ActionPanel>{reload}</ActionPanel>}
-        />
-      )}
+      <List.EmptyView
+        title={hosts.length ? "No Matching Hosts" : "No Saved SSH or RDP Hosts"}
+        description={
+          hosts.length
+            ? "Try a different name or address."
+            : "Save a host in Motty, then refresh."
+        }
+        actions={<ActionPanel>{reload}</ActionPanel>}
+      />
     </List>
   );
 }

@@ -1,18 +1,32 @@
-# Motty for Raycast
+# Motty for Raycast · v0.2.0
 
-在 macOS Raycast 搜索 Motty，选择 Search Hosts 或 Quick Connect。首次安装可打开上级目录的 Motty.rayext。已注册开发版时无需重复安装。
+在 macOS 上从 Raycast 打开本地终端、搜索已保存的 SSH/RDP 主机或输入地址连接。需要 [Motty 0.5.19 或更高版本](https://github.com/t8y2/motty/releases/latest)。
 
-- Search Hosts 使用 Raycast 模糊搜索，支持名称、地址、端口、用户、分组、标签和协议。回车连接，⌘R 刷新。协议关键词也参与模糊匹配，可能命中其他字段。
-- Quick Connect 支持 example.org、ops@host:2222、ops@[::1]:22、rdp://user@pc。协议前缀优先于下拉框。请勿输入密码。SSH 默认为 22，RDP 默认为 3389。RDP 在 Motty 内确认。
+## 使用
 
-## 实现和边界
+在 Raycast 搜索 Motty，选择以下命令。在 Raycast Settings → Extensions 中可为每个命令单独绑定快捷键。建议把 Open Terminal 绑定到 ⌥T，插件不会修改系统快捷键。
 
-适配 Motty v0.5.19 的默认数据目录。src/hosts.ts 用 macOS sqlite3 只读查询 ~/Library/Application Support/motty/config.db 的 records 表。只选未删除的 host 记录，取 payload.d 中的展示字段和端点，缺省协议视为 SSH。配置格式为内部实现，升级后可能变化。Quick Connect 同样需要可读的数据库来检查重名端点。
+| 命令 | 用途 |
+| --- | --- |
+| Open Terminal | 在已有窗口打开默认本地 Shell。Motty 未运行时启动应用。 |
+| New Terminal Window | 在独立窗口打开默认本地 Shell。 |
+| Open Finder Directory in Motty | 使用 Finder 首个选中项。文件取所在目录，文件夹直接打开。没有选中项时使用前台 Finder 窗口目录，没有窗口时沿用 Motty 默认目录。 |
+| Search Hosts | 按名称、地址、端口、用户、分组、标签或协议模糊搜索。回车连接，⌘R 刷新。 |
+| Quick Connect | 输入 example.org、ops@host:2222、ops@[::1]:22 或 rdp://user@pc。协议前缀优先于下拉选项。SSH 默认端口 22，RDP 默认端口 3389。 |
+| Check Motty Compatibility | 查看安装路径、版本、数据库读取状态和各命令的前置条件。回车复制脱敏结果，⌘R 重新检测。 |
 
-通过 /usr/bin/open -n -a 指定 Motty.app 并传递独立参数。SSH 用 ssh 加目标，RDP 用 rdp:// 链接。地址和用户名会出现在启动参数里。插件不查询密码、密钥或保险库，不上传主机数据。认证、主机密钥和证书校验由 Motty 负责。
+首次使用 Finder 命令时，macOS 可能询问是否允许 Raycast 控制 Finder。需要时可在“系统设置 → 隐私与安全性 → 自动化”中检查。权限被拒绝或路径不可用时会提示错误。路径作为独立参数传递，不执行剪贴板或文件名中的命令。
 
-对应上游 [launch.go](https://github.com/t8y2/motty/blob/v0.5.19/internal/workbench/launch.go)、[target.go](https://github.com/t8y2/motty/blob/v0.5.19/internal/workbench/target.go)、[workbench.go](https://github.com/t8y2/motty/blob/v0.5.19/internal/workbench/workbench.go)。Motty 按协议、地址、端口和可选用户名匹配，未提供按记录 ID 启动的接口。发现多条匹配时中止。数据库与运行中客户端状态不同步时，客户端仍可能按临时目标处理。
+## 兼容性与隐私
 
-## 开发
+- 优先检查 /Applications 和用户 Applications 下的 Motty.app，再通过 Raycast 搜索 dev.motty.app。读取 Info.plist 的 CFBundleShortVersionString，按命令比较版本。配置在 src/config/compatibility.ts。最低版本为 0.5.19，v0.2.0 在 0.5.22 上开发验证。更新的版本保留使用入口，诊断页会标出未经测试的版本。
+- 三个本地终端命令独立运行，无需主机数据库。使用 Motty 的 --local-shell、--reuse-window 和 --dir 参数，沿用其 Shell 和启动设置。
+- 远程连接与诊断使用 macOS sqlite3 只读查询 ~/Library/Application Support/motty/config.db，检查 records 表的必需列及未删除 SSH/RDP 记录的 payload.d 字段。空表允许通过。只取展示与目标匹配所需信息，默认协议为 SSH。查询不提取密码和私钥，不修改数据库。配置格式属于 Motty 内部实现，未来可能变化。
+- 两个远程命令在发起连接前重新核对配置。Motty 按协议、地址、端口和可选用户名匹配，多条记录匹配时插件会阻止连接。地址和用户名会出现在进程启动参数中，请勿输入密码。认证、证书和 RDP 链接确认由 Motty 处理。
+- 诊断结果仅表示版本与数据读取条件，不验证服务器可达性、登录或 Finder 授权。复制内容排除路径、用户名、地址和原始错误。插件不上传诊断或主机数据。
 
-使用 Node 24，依次执行 npm ci、npm test、npm run check、npm run dev。打包执行 npx ray bundle -o ../Motty.rayext。发布前核对 package.json 中的 Raycast 作者账号、应用图标使用许可和商店资料。当前图标取自本机 Motty.app。
+## 开发与安装
+
+使用 Node.js 24 和 Raycast，在项目根目录执行 npm ci，然后执行 npm run dev 注册本地开发版。运行 npm test 和 npm run check 验证逻辑与类型。执行 npx ray bundle -o Motty.rayext 生成安装包，可在 macOS 上双击导入。开发版无需重复安装。
+
+参考 Motty v0.5.22 的 [启动逻辑](https://github.com/t8y2/motty/blob/v0.5.22/internal/workbench/launch.go)和[本地终端参数](https://github.com/t8y2/motty/blob/v0.5.22/internal/workbench/local_launch_args.go)。图标来自 Motty.app，上架前需核对使用许可和 Raycast 作者账号。
